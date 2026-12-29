@@ -356,8 +356,26 @@ def scaffold_skills(  # noqa: C901 -- multi-step scaffolding with many condition
                 result.skills_updated.append(skill_name)
 
         elif action == SkillSyncAction.KEEP_USER:
-            result.skills_current.append(skill_name)
-            result.skills_skipped_names.append(skill_name)
+            if force:
+                if not dry_run:
+                    skill_md.write_text(bundled_content, encoding="utf-8")
+                    result.files_copied.append(str(skill_md))
+                    copy_skill_tree(
+                        source,
+                        skill_dest,
+                        result,
+                        plugin=plugin,
+                        agent_config=config,
+                        overwrite=True,
+                    )
+                    manifest.skills[skill_name] = SkillEntry(
+                        sha256=hash_new,
+                        version=cli_version,
+                    )
+                result.skills_overwritten.append(skill_name)
+            else:
+                result.skills_current.append(skill_name)
+                result.skills_skipped_names.append(skill_name)
 
         elif action == SkillSyncAction.CONFLICT:
             if force or batch_overwrite:
@@ -467,15 +485,35 @@ def scaffold_skills(  # noqa: C901 -- multi-step scaffolding with many condition
                     sha256=hash_new,
                     version=cli_version,
                 )
+                result.skills_current.append(skill_name)
+                result.files_skipped.append(str(skill_md))
+                result.skills_skipped_names.append(skill_name)
+            elif force:
+                if not dry_run:
+                    skill_md.write_text(bundled_content, encoding="utf-8")
+                    result.files_copied.append(str(skill_md))
+                    copy_skill_tree(
+                        source,
+                        skill_dest,
+                        result,
+                        plugin=plugin,
+                        agent_config=config,
+                        overwrite=True,
+                    )
+                    manifest.skills[skill_name] = SkillEntry(
+                        sha256=hash_new,
+                        version=cli_version,
+                    )
+                result.skills_overwritten.append(skill_name)
             else:
                 # File differs — treat as customized, record on-disk hash
                 manifest.skills[skill_name] = SkillEntry(
                     sha256=hash_on_disk,
                     version=cli_version,
                 )
-            result.skills_current.append(skill_name)
-            result.files_skipped.append(str(skill_md))
-            result.skills_skipped_names.append(skill_name)
+                result.skills_current.append(skill_name)
+                result.files_skipped.append(str(skill_md))
+                result.skills_skipped_names.append(skill_name)
 
     # --- Skill set overlay (S340.1) ---
     if skill_set is not None and not dry_run:
